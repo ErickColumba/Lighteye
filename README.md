@@ -123,7 +123,7 @@ Pestaña **Máscaras** (tecla **M**): ajustes solo en una parte de la foto.
 - **Pestaña «Aplicados»**: solo los ajustes de la foto, agrupados por el preset del que vienen; cada valor se puede editar o quitar.
 - **Navegador de carpeta**: tira de miniaturas (con todas las ediciones, incluida la IA ya calculada), insignia en las fotos editadas, foto anterior/siguiente.
 - **Copiar y pegar ajustes** entre fotos (también desde el clic derecho), sin copiar recorte ni borrados.
-- **Acciones sobre varias fotos**: pegar ajustes, añadir un preset, restablecer o exportar por lotes.
+- **Acciones sobre varias fotos**: pegar ajustes, añadir un preset, restablecer o exportar por lotes (si alguna ya estaba exportada, pregunta si omitirla, sobrescribirla o guardar una copia).
 - **Exportar**: JPG (calidad), PNG 8/16 bits, TIFF 16 bits, límite de lado largo, escalado con IA ×2/×4, conserva el EXIF (JPG y PNG) y nunca sobrescribe el original.
 
 ## Herramientas de IA
@@ -296,7 +296,7 @@ Lighteye/
 │   ├── paths.py            rutas por sistema
 │   └── selftest.py         autocomprobación
 ├── models/                 modelos de IA (no están en git)
-├── tests/                  242 pruebas (pytest)
+├── tests/                  245 pruebas (pytest)
 ├── tools/                  descargar modelos, medir rendimiento, generar LUT y presets
 ├── packaging/              PyInstaller, build.py, icono, instaladores Linux/Windows
 ├── docs/                   diseño original y plan por etapas
@@ -306,7 +306,7 @@ Lighteye/
 ## Desarrollo, pruebas y compilación
 
 ```fish
-python -m pytest                          # 242 pruebas (las de IA se saltan si faltan los modelos)
+python -m pytest                          # 245 pruebas (las de IA se saltan si faltan los modelos)
 python main.py --self-test                # comprueba pipeline, exportación y cada modelo de IA
 python tools/bench_pipeline.py            # tiempo de cada ajuste
 python tools/bench_pipeline.py --drag     # fluidez al arrastrar sliders

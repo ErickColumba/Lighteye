@@ -181,9 +181,11 @@ class BatchExportWorker(QThread):
     progress = Signal(int, str)  # 0–100, texto
     finished_all = Signal(list, bool)  # [(ruta, error)], cancelada
 
-    def __init__(self, paths: list[Path], out_dir: Path, options: ExportOptions, parent=None):
+    def __init__(self, paths: list[Path], out_dir: Path, options: ExportOptions, parent=None,
+                 if_exists: str = "rename"):
         super().__init__(parent)
         self.paths, self.out_dir, self.options = paths, out_dir, options
+        self.if_exists = if_exists
         self._cancelled = False
 
     def cancel(self) -> None:
@@ -200,7 +202,7 @@ class BatchExportWorker(QThread):
         from app.core.exporter import export_many
 
         try:
-            errors = export_many(self.paths, self.out_dir, self.options, self._report)
+            errors = export_many(self.paths, self.out_dir, self.options, self._report, self.if_exists)
         except InterruptedError:
             self.finished_all.emit([], True)
         else:

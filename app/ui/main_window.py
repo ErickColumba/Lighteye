@@ -1377,6 +1377,13 @@ class MainWindow(QMainWindow):
         out_dir = ask_output_folder(self, Path(paths[0]).parent)
         if out_dir is None:
             return
+        options = dialog.options()
+        if_exists, skipped = self._ask_if_exists([Path(p) for p in paths], out_dir, options)
+        if if_exists is None:
+            return
+        if len(skipped) == len(paths):
+            self.statusBar().showMessage("No se exportó nada: todas las fotos ya estaban exportadas", 6000)
+            return
 
         progress = QProgressDialog("Preparando…", "Cancelar", 0, 100, self)
         progress.setWindowTitle("Exportar por lotes")
@@ -1385,7 +1392,7 @@ class MainWindow(QMainWindow):
         progress.setMinimumWidth(420)
         progress.setValue(0)
 
-        worker = BatchExportWorker([Path(p) for p in paths], out_dir, dialog.options(), self)
+        worker = BatchExportWorker([Path(p) for p in paths], out_dir, options, self, if_exists)
 
         def update(value: int, text: str) -> None:
             progress.setValue(value)
@@ -1403,13 +1410,51 @@ class MainWindow(QMainWindow):
                                     f"Se exportaron {len(paths) - len(errors)} de {len(paths)} fotos.\n"
                                     f"Fallaron:\n{lines}")
             else:
-                self.statusBar().showMessage(f"{len(paths)} fotos exportadas en {out_dir}", 8000)
+                done_count = len(paths) - len(skipped)
+                extra = f" ({len(skipped)} omitidas porque ya existían)" if skipped else ""
+                self.statusBar().showMessage(f"{done_count} fotos exportadas en {out_dir}{extra}", 8000)
 
         worker.progress.connect(update)
         progress.canceled.connect(worker.cancel)
         worker.finished_all.connect(done)
         self._export_worker = worker
         worker.start()
+
+    def _ask_if_exists(self, paths: list[Path], out_dir: Path, options) -> tuple[str | None, list[Path]]:
+        """Si alguna exportación ya existe, pregunta qué hacer.
+
+        Devuelve ("rename" | "overwrite" | "skip", fotos omitidas) o (None, [])
+        si se cancela."""
+        from app.core.exporter import batch_output_path, existing_outputs
+
+        existing = existing_outputs(paths, out_dir, options)
+        if not existing:
+            return "rename", []
+        names = "\n".join(f"• {batch_output_path(p, out_dir, options).name}" for p in existing[:8])
+        if len(existing) > 8:
+            names += f"\n… y {len(existing) - 8} más"
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle("Ya exportadas")
+        box.setText(f"{len(existing)} de {len(paths)} fotos ya están exportadas en esa carpeta.")
+        box.setInformativeText(f"{names}\n\n¿Qué quieres hacer con ellas?")
+        skip = box.addButton("Omitirlas", QMessageBox.ButtonRole.AcceptRole)
+        overwrite = box.addButton("Sobrescribir", QMessageBox.ButtonRole.DestructiveRole)
+        copy = box.addButton("Guardar una copia", QMessageBox.ButtonRole.ActionRole)
+        box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
+        skip.setToolTip("Solo se exportan las fotos que aún no lo están")
+        overwrite.setToolTip("Se reemplazan las exportaciones anteriores")
+        copy.setToolTip("Se guardan con otro nombre (foto_lighteye_2.jpg…)")
+        box.setDefaultButton(skip)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is skip:
+            return "skip", existing
+        if clicked is overwrite:
+            return "overwrite", []
+        if clicked is copy:
+            return "rename", []
+        return None, []
 
     # --- Vista previa de presets ------------------------------------------------
 

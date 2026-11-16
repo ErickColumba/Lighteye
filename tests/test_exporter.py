@@ -134,3 +134,50 @@ def test_fast_output_conversion_matches_exact_formula():
     assert np.abs(to_output_bits(x, 16).astype(np.int64) - exact16).max() <= 1
     exact8 = np.round(linear_to_srgb(x) * 255)
     assert np.abs(to_output_bits(x, 8).astype(np.int64) - exact8).max() <= 1
+
+
+def _batch_folder(tmp_path):
+    folder = tmp_path / "fotos"
+    folder.mkdir()
+    paths = []
+    for i in range(2):
+        p = folder / f"f{i}.jpg"
+        cv2.imencode(".jpg", np.full((40, 60, 3), 100, np.uint8))[1].tofile(p)
+        paths.append(p)
+    out = tmp_path / "salida"
+    out.mkdir()
+    (out / "f0_lighteye.jpg").write_bytes(b"export anterior")
+    return paths, out
+
+
+def test_export_many_skip_existing(tmp_path):
+    from app.core.exporter import existing_outputs, export_many
+
+    paths, out = _batch_folder(tmp_path)
+    assert existing_outputs(paths, out, ExportOptions("jpeg")) == [paths[0]]
+    assert export_many(paths, out, ExportOptions("jpeg"), if_exists="skip") == []
+    assert sorted(p.name for p in out.iterdir()) == ["f0_lighteye.jpg", "f1_lighteye.jpg"]
+    assert (out / "f0_lighteye.jpg").read_bytes() == b"export anterior"
+
+
+def test_export_many_overwrite_existing(tmp_path):
+    from app.core.exporter import export_many
+
+    paths, out = _batch_folder(tmp_path)
+    assert export_many(paths, out, ExportOptions("jpeg"), if_exists="overwrite") == []
+    assert sorted(p.name for p in out.iterdir()) == ["f0_lighteye.jpg", "f1_lighteye.jpg"]
+    assert cv2.imread(str(out / "f0_lighteye.jpg")) is not None  # reemplazada por la foto nueva
+
+
+def test_export_many_never_overwrites_a_source_photo(tmp_path):
+    """Si una de las fotos a exportar es una exportación anterior, no se pisa."""
+    from app.core.exporter import export_many
+
+    paths, _ = _batch_folder(tmp_path)
+    folder = paths[0].parent
+    previous = folder / "f0_lighteye.jpg"
+    cv2.imencode(".jpg", np.full((40, 60, 3), 30, np.uint8))[1].tofile(previous)
+    before = previous.read_bytes()
+    export_many([paths[0], previous], folder, ExportOptions("jpeg"), if_exists="overwrite")
+    assert previous.read_bytes() == before
+    assert (folder / "f0_lighteye_2.jpg").exists()

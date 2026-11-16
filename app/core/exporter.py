@@ -265,14 +265,34 @@ def unique_path(path: Path) -> Path:
     return candidate
 
 
+def batch_output_path(src: Path, out_dir: Path, options: ExportOptions) -> Path:
+    """Dónde se guarda una foto al exportar por lotes (sin evitar repetidos)."""
+    return Path(out_dir) / default_output_path(Path(src), options).name
+
+
+def existing_outputs(paths: list[Path], out_dir: Path, options: ExportOptions) -> list[Path]:
+    """Fotos cuya exportación ya existe en la carpeta de destino."""
+    return [Path(p) for p in paths if batch_output_path(p, out_dir, options).exists()]
+
+
+IF_EXISTS = ("rename", "overwrite", "skip")
+
+
 def export_many(paths: list[Path], out_dir: Path, options: ExportOptions,
-                progress=None) -> list[tuple[Path, str]]:
+                progress=None, if_exists: str = "rename") -> list[tuple[Path, str]]:
     """Exporta varias fotos, cada una con sus propios ajustes (su sidecar).
 
     `progress(fracción total 0–1, índice, ruta)` informa del avance; si lanza
     una excepción se detiene todo. Un error en una foto no detiene el resto:
     se devuelve la lista de (foto, mensaje de error).
+
+    `if_exists`, si la exportación ya existe: "rename" guarda una copia
+    (nombre_2.ext), "overwrite" la reemplaza y "skip" no exporta esa foto.
+    Nunca se reemplaza un archivo que esté entre las fotos a exportar.
     """
+    if if_exists not in IF_EXISTS:
+        raise ValueError(f"if_exists debe ser uno de {IF_EXISTS}")
+    sources = {Path(p).resolve() for p in paths}
     from app.core.loader import load_image
     from app.core.settings import load_sidecar
 
@@ -287,9 +307,14 @@ def export_many(paths: list[Path], out_dir: Path, options: ExportOptions,
 
         step(0.0)
         try:
+            out = batch_output_path(src, out_dir, options)
+            if out.exists():
+                if if_exists == "skip":
+                    continue
+                if if_exists == "rename" or out.resolve() in sources:
+                    out = unique_path(out)
             loaded = load_image(src)
             settings = load_sidecar(src) or Settings()
-            out = unique_path(Path(out_dir) / default_output_path(src, options).name)
             export_image(src, loaded.image, settings, out, options, step)
         except InterruptedError:
             raise
