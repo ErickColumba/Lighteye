@@ -327,6 +327,11 @@ en las variantes *gpu* (CUDA 12.8) y *cpu*; cada paquete pasa las pruebas y
 `--self-test` y se publica en *Releases*. Se lanza a mano (*Actions → Compilar
 Lighteye → Run workflow*) o al subir una etiqueta `v*`.
 
+## Licencia
+
+Lighteye es software libre bajo la licencia **GPL-3.0** (ver [LICENSE](LICENSE)).
+Los modelos de IA que se descargan tienen sus propias licencias, listadas abajo.
+
 ## Licencias de los modelos
 
 | Modelo | Uso | Licencia |
